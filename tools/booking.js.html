@@ -2,6 +2,20 @@
   (function () {
     const SB_URL = 'https://nxvtaxbntqhcfqtazbnt.supabase.co'
     const SB_KEY = 'sb_publishable_51M6zUC11pz8fIPkCvi4WQ_owCE99pB'
+
+    // Prices come from the portal (tutoring_price), the one place Mark sets
+    // them; the text built into the page is only a fallback.
+    fetch(SB_URL + '/rest/v1/tutoring_price?select=cycle_price,cycle_hours', { headers: { apikey: SB_KEY } })
+      .then(r => r.ok ? r.json() : [])
+      .then(rows => {
+        if (!rows[0]) return
+        const cycle = Number(rows[0].cycle_price), hour = cycle / rows[0].cycle_hours
+        const fmt = v => '$' + v.toLocaleString('en-US', { maximumFractionDigits: Number.isInteger(v) ? 0 : 2, minimumFractionDigits: Number.isInteger(v) ? 0 : 2 })
+        document.querySelectorAll('[data-price]').forEach(el => {
+          el.textContent = fmt(el.dataset.price === 'hour' ? hour : cycle)
+        })
+      })
+      .catch(() => {})
     const TZ = 'America/Los_Angeles'
     const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December']
     const DAYS = ['Su','Mo','Tu','We','Th','Fr','Sa']

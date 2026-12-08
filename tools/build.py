@@ -57,7 +57,37 @@ def clean(html):
     return '\n\n'.join(s.decode(formatter='html5') for s in sections) + '\n'
 
 
+def fetch_price():
+    """The standard price, from the portal's tutoring_price table (the one place
+    Mark sets it). The page also refreshes it at load, so this only keeps the
+    static text in step for visitors without JavaScript."""
+    try:
+        req = urllib.request.Request(f'{SB_URL}/rest/v1/tutoring_price?select=cycle_price,cycle_hours',
+                                     headers={'apikey': SB_KEY})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            row = json.load(r)[0]
+        cycle = float(row['cycle_price'])
+        return {'cycle': cycle, 'hour': cycle / row['cycle_hours']}
+    except Exception as e:  # offline: keep whatever the text already says
+        print(f'price not fetched ({e}); leaving the page text as is')
+        return None
+
+
+def money(v):
+    return f'${v:,.0f}' if v == int(v) else f'${v:,.2f}'
+
+
+def fill_prices(html):
+    """Write the standard price into every <span data-price="cycle|hour">."""
+    price = fetch_price()
+    if not price:
+        return html
+    return re.sub(r'(<span data-price="(cycle|hour)">)[^<]*(</span>)',
+                  lambda m: m.group(1) + money(price[m.group(2)]) + m.group(3), html)
+
+
 def render(sections_html, draft):
+    sections_html = fill_prices(sections_html)
     soup = BeautifulSoup(sections_html, 'html.parser')
     sections = soup.find_all('section', recursive=False)
     nav, parts = [], []
